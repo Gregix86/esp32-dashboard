@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>ESP32 Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.3.4/mqtt.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: sans-serif; background: #f0f4f8; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { background: white; border-radius: 20px; padding: 40px; width: 360px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+    h2 { color: #1a202c; margin-bottom: 28px; font-size: 20px; }
+    .metric { display: flex; justify-content: space-between; align-items: center; padding: 20px; background: #f7fafc; border-radius: 12px; margin-bottom: 16px; }
+    .label { color: #718096; font-size: 13px; margin-bottom: 4px; }
+    .value { font-size: 36px; font-weight: bold; color: #2d3748; }
+    .unit { font-size: 18px; color: #a0aec0; }
+    .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a0aec0; margin-top: 20px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #e53e3e; transition: background 0.3s; }
+    .dot.on { background: #48bb78; }
+    #last { margin-left: auto; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h2>🌡️ ESP32 — DHT22</h2>
+
+  <div class="metric">
+    <div>
+      <div class="label">Température</div>
+      <div class="value" id="temp">--<span class="unit">°C</span></div>
+    </div>
+    <span style="font-size:42px">🌡️</span>
+  </div>
+
+  <div class="metric">
+    <div>
+      <div class="label">Humidité</div>
+      <div class="value" id="hum">--<span class="unit">%</span></div>
+    </div>
+    <span style="font-size:42px">💧</span>
+  </div>
+
+  <div class="status">
+    <div class="dot" id="dot"></div>
+    <span id="statusText">Connexion...</span>
+    <span id="last"></span>
+  </div>
+</div>
+
+<script>
+  const client = mqtt.connect("wss://gb5c61a6.ala.eu-central-1.emqxsl.com:8084/mqtt", {
+    username: "esp32",
+    password: "123soleil",
+    clientId: "web_" + Math.random().toString(16).slice(2)
+  });
+
+  client.on("connect", () => {
+    document.getElementById("dot").classList.add("on");
+    document.getElementById("statusText").textContent = "Connecté";
+    client.subscribe("esp32/dht22");
+  });
+
+  client.on("message", (topic, msg) => {
+    const d = JSON.parse(msg.toString());
+    document.getElementById("temp").innerHTML = d.temperature.toFixed(1) + '<span class="unit">°C</span>';
+    document.getElementById("hum").innerHTML  = d.humidity.toFixed(1)    + '<span class="unit">%</span>';
+    document.getElementById("last").textContent = new Date().toLocaleTimeString("fr-FR");
+  });
+
+  client.on("error", e => {
+    document.getElementById("statusText").textContent = "Erreur : " + e.message;
+    document.getElementById("dot").classList.remove("on");
+  });
+
+  client.on("close", () => {
+    document.getElementById("dot").classList.remove("on");
+    document.getElementById("statusText").textContent = "Déconnecté";
+  });
+</script>
+</body>
+</html>
