@@ -3,160 +3,392 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32 Dashboard</title>
+  <title>Dashboard Température</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.3.4/mqtt.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 24px; }
-    h1 { text-align: center; font-size: 22px; font-weight: 500; color: #94a3b8; margin-bottom: 24px; letter-spacing: 0.05em; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 900px; margin: 0 auto 20px; }
-    .card { background: #1e293b; border-radius: 16px; padding: 24px; border: 1px solid #334155; }
-    .card-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-    .card-title .dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; transition: background 0.3s; }
-    .card-title .dot.on { background: #22c55e; }
-    .metrics { display: flex; gap: 12px; }
-    .metric { flex: 1; background: #0f172a; border-radius: 12px; padding: 16px; text-align: center; }
-    .metric .icon { font-size: 28px; margin-bottom: 8px; }
-    .metric .val { font-size: 32px; font-weight: 600; line-height: 1; margin-bottom: 4px; }
-    .metric .lbl { font-size: 11px; color: #64748b; }
-    .temp-in { color: #f97316; }
-    .temp-out { color: #38bdf8; }
-    .hum { color: #818cf8; }
-    .weather-extra { margin-top: 12px; display: flex; justify-content: center; gap: 16px; font-size: 12px; color: #64748b; }
-    .chart-card { background: #1e293b; border-radius: 16px; padding: 24px; border: 1px solid #334155; max-width: 900px; margin: 0 auto 16px; }
-    .chart-card canvas { max-height: 220px; }
-    .status-bar { text-align: center; font-size: 11px; color: #475569; max-width: 900px; margin: 0 auto; }
-    .weather-desc { text-align: center; margin-top: 10px; font-size: 13px; color: #94a3b8; text-transform: capitalize; }
-    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .metrics { flex-direction: column; } }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100vh;
+      padding: 32px 24px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 26px;
+      font-weight: 600;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 860px;
+      margin: 0 auto 24px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.06);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .card-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+    }
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .badge-green { background: #dcfce7; color: #16a34a; }
+    .badge-red   { background: #fee2e2; color: #dc2626; }
+    .badge-blue  { background: #dbeafe; color: #2563eb; }
+    .badge .dot  { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .metric {
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 18px 16px;
+    }
+    .metric-icon { font-size: 22px; margin-bottom: 10px; }
+    .metric-val {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .metric-lbl { font-size: 11px; color: #94a3b8; font-weight: 500; }
+    .orange { color: #f97316; }
+    .blue   { color: #3b82f6; }
+    .violet { color: #8b5cf6; }
+    .teal   { color: #14b8a6; }
+    .weather-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #f1f5f9;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .weather-row span { display: flex; align-items: center; gap: 4px; }
+    .weather-desc {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #64748b;
+      font-weight: 500;
+      text-transform: capitalize;
+    }
+    .update-row {
+      text-align: center;
+      margin-top: 14px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .chart-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.06);
+      max-width: 860px;
+      margin: 0 auto 20px;
+    }
+    .chart-card canvas { max-height: 200px; }
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .chart-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .chart-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .status {
+      text-align: center;
+      font-size: 11px;
+      color: #cbd5e1;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .diff-row {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin-top: 12px;
+    }
+    .diff-card {
+      text-align: center;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 10px 20px;
+    }
+    .diff-val { font-size: 20px; font-weight: 700; }
+    .diff-lbl { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+    .positive { color: #f97316; }
+    .negative { color: #3b82f6; }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
 
-<h1>🏠 Dashboard Température</h1>
+<header>
+  <h1>Dashboard Température</h1>
+  <p id="date-header">Chargement...</p>
+</header>
 
 <div class="grid">
+
+  <!-- Intérieur -->
   <div class="card">
-    <div class="card-title"><span class="dot" id="dot-mqtt"></span>Intérieur — ESP32 / DHT22</div>
-    <div class="metrics">
-      <div class="metric"><div class="icon">🌡️</div><div class="val temp-in" id="temp-in">--.-</div><div class="lbl">°C Température</div></div>
-      <div class="metric"><div class="icon">💧</div><div class="val hum" id="hum-in">--.-</div><div class="lbl">% Humidité</div></div>
+    <div class="card-header">
+      <span class="card-label">🏠 Intérieur</span>
+      <span class="badge badge-red" id="badge-mqtt">
+        <span class="dot"></span> Connexion...
+      </span>
     </div>
-    <div class="weather-extra"><span id="last-update">Connexion MQTT...</span></div>
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-icon">🌡️</div>
+        <div class="metric-val orange" id="temp-in">--</div>
+        <div class="metric-lbl">°C · Température</div>
+      </div>
+      <div class="metric">
+        <div class="metric-icon">💧</div>
+        <div class="metric-val violet" id="hum-in">--</div>
+        <div class="metric-lbl">% · Humidité</div>
+      </div>
+    </div>
+    <div class="update-row" id="last-update">En attente de données...</div>
   </div>
 
+  <!-- Extérieur -->
   <div class="card">
-    <div class="card-title"><span class="dot on"></span>Extérieur — Paris 14ème</div>
-    <div class="metrics">
-      <div class="metric"><div class="icon">🌤️</div><div class="val temp-out" id="temp-out">--.-</div><div class="lbl">°C Température</div></div>
-      <div class="metric"><div class="icon">💧</div><div class="val hum" id="hum-out">--.-</div><div class="lbl">% Humidité</div></div>
+    <div class="card-header">
+      <span class="card-label">🌤️ Extérieur · Paris 14ème</span>
+      <span class="badge badge-blue" id="badge-weather">
+        <span class="dot"></span> Météo
+      </span>
     </div>
-    <div class="weather-desc" id="weather-desc">Chargement météo...</div>
-    <div class="weather-extra">
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-icon" id="weather-icon">🌡️</div>
+        <div class="metric-val blue" id="temp-out">--</div>
+        <div class="metric-lbl">°C · Température</div>
+      </div>
+      <div class="metric">
+        <div class="metric-icon">💧</div>
+        <div class="metric-val teal" id="hum-out">--</div>
+        <div class="metric-lbl">% · Humidité</div>
+      </div>
+    </div>
+    <div class="weather-desc" id="weather-desc">Chargement...</div>
+    <div class="weather-row">
       <span id="wind">💨 --</span>
       <span id="feels">🌡️ Ressenti --</span>
-      <span id="weather-update"></span>
+      <span id="weather-time"></span>
+    </div>
+  </div>
+
+</div>
+
+<!-- Écart intérieur / extérieur -->
+<div class="chart-card" style="padding: 20px 28px; margin-bottom: 16px;">
+  <div style="font-size:12px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:12px">Comparaison</div>
+  <div class="diff-row">
+    <div class="diff-card">
+      <div class="diff-val" id="diff-temp">--</div>
+      <div class="diff-lbl">Écart température</div>
+    </div>
+    <div class="diff-card">
+      <div class="diff-val" id="diff-hum">--</div>
+      <div class="diff-lbl">Écart humidité</div>
     </div>
   </div>
 </div>
 
+<!-- Graphique -->
 <div class="chart-card">
-  <div class="card-title" style="margin-bottom:12px">📈 Historique de la session (température)</div>
+  <div class="chart-header">
+    <div>
+      <div class="chart-title">Historique de la session</div>
+      <div class="chart-sub">Température intérieure vs extérieure</div>
+    </div>
+  </div>
   <canvas id="chart"></canvas>
 </div>
 
-<div class="status-bar" id="status-bar">Initialisation...</div>
+<div class="status" id="status-bar">Initialisation...</div>
 
 <script>
+  // ── Config ────────────────────────────────────────────────
   const MQTT_URL  = "wss://gb5c61a6.ala.eu-central-1.emqxsl.com:8084/mqtt";
   const MQTT_USER = "esp32";
   const MQTT_PASS = "123soleil";
   const TOPIC     = "esp32/dht22";
-  const OWM_KEY   = "753a303cf844d5e11d319e67132d425b";
-  const OWM_URL   = `https://api.openweathermap.org/data/2.5/weather?lat=48.8330&lon=2.3271&appid=${OWM_KEY}&units=metric&lang=fr`;
+  const OWM_KEY   = "a60a96cd2ba95fd75baa5590ab74ac7a";
+  const LAT = 48.8330, LON = 2.3271;
 
-  const MAX_POINTS = 72;
-  const labels = [], dataIn = [], dataOut = [];
+  // ── Date header ───────────────────────────────────────────
+  document.getElementById("date-header").textContent =
+    new Date().toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
 
+  // ── Chart ─────────────────────────────────────────────────
+  const labels=[], dataIn=[], dataOut=[];
   const chart = new Chart(document.getElementById("chart").getContext("2d"), {
     type: "line",
     data: {
       labels,
       datasets: [
-        { label: "Intérieur (°C)", data: dataIn, borderColor: "#f97316", backgroundColor: "rgba(249,115,22,0.08)", borderWidth: 2, pointRadius: 2, tension: 0.4, fill: true },
-        { label: "Extérieur (°C)", data: dataOut, borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.08)", borderWidth: 2, pointRadius: 2, tension: 0.4, fill: true }
+        { label:"Intérieur (°C)", data:dataIn,  borderColor:"#f97316", backgroundColor:"rgba(249,115,22,0.07)", borderWidth:2.5, pointRadius:3, pointBackgroundColor:"#f97316", tension:0.4, fill:true },
+        { label:"Extérieur (°C)", data:dataOut, borderColor:"#3b82f6", backgroundColor:"rgba(59,130,246,0.07)", borderWidth:2.5, pointRadius:3, pointBackgroundColor:"#3b82f6", tension:0.4, fill:true }
       ]
     },
     options: {
-      responsive: true,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { labels: { color: "#94a3b8", boxWidth: 12, font: { size: 12 } } },
-        tooltip: { backgroundColor: "#1e293b", titleColor: "#e2e8f0", bodyColor: "#94a3b8" }
+      responsive:true,
+      interaction:{ mode:"index", intersect:false },
+      plugins:{
+        legend:{ labels:{ color:"#64748b", boxWidth:12, font:{size:12} } },
+        tooltip:{ backgroundColor:"#fff", titleColor:"#0f172a", bodyColor:"#64748b", borderColor:"#e2e8f0", borderWidth:1, padding:10 }
       },
-      scales: {
-        x: { ticks: { color: "#475569", maxTicksLimit: 8, font: { size: 10 } }, grid: { color: "#1e293b" } },
-        y: { ticks: { color: "#475569", font: { size: 10 } }, grid: { color: "#334155" } }
+      scales:{
+        x:{ ticks:{ color:"#cbd5e1", maxTicksLimit:8, font:{size:10} }, grid:{ color:"#f1f5f9" } },
+        y:{ ticks:{ color:"#cbd5e1", font:{size:10} }, grid:{ color:"#f1f5f9" } }
       }
     }
   });
 
-  let lastOutTemp = null;
+  let lastOutTemp = null, lastOutHum = null, lastInTemp = null, lastInHum = null;
 
-  function addPoint(timeLabel, tempIn, tempOut) {
-    labels.push(timeLabel);
-    dataIn.push(+tempIn.toFixed(1));
+  function addPoint(t, tempIn, tempOut) {
+    labels.push(t); dataIn.push(+tempIn.toFixed(1));
     dataOut.push(tempOut !== null ? +tempOut.toFixed(1) : null);
-    if (labels.length > MAX_POINTS) { labels.shift(); dataIn.shift(); dataOut.shift(); }
+    if(labels.length > 72){ labels.shift(); dataIn.shift(); dataOut.shift(); }
     chart.update();
   }
 
-  const client = mqtt.connect(MQTT_URL, {
+  function updateDiff() {
+    if(lastInTemp !== null && lastOutTemp !== null) {
+      const dt = (lastInTemp - lastOutTemp).toFixed(1);
+      const el = document.getElementById("diff-temp");
+      el.textContent = (dt > 0 ? "+" : "") + dt + "°C";
+      el.className = "diff-val " + (dt > 0 ? "positive" : "negative");
+    }
+    if(lastInHum !== null && lastOutHum !== null) {
+      const dh = (lastInHum - lastOutHum).toFixed(0);
+      const el = document.getElementById("diff-hum");
+      el.textContent = (dh > 0 ? "+" : "") + dh + "%";
+      el.className = "diff-val " + (dh > 0 ? "positive" : "negative");
+    }
+  }
+
+  // ── MQTT ──────────────────────────────────────────────────
+  const mqttClient = mqtt.connect(MQTT_URL, {
     username: MQTT_USER, password: MQTT_PASS,
     clientId: "web_" + Math.random().toString(16).slice(2)
   });
 
-  client.on("connect", () => {
-    document.getElementById("dot-mqtt").classList.add("on");
-    document.getElementById("last-update").textContent = "Connecté — en attente de données...";
+  mqttClient.on("connect", () => {
+    const b = document.getElementById("badge-mqtt");
+    b.className = "badge badge-green";
+    b.innerHTML = '<span class="dot"></span> En direct';
     document.getElementById("status-bar").textContent = "✅ MQTT connecté · " + new Date().toLocaleTimeString("fr-FR");
-    client.subscribe(TOPIC);
+    mqttClient.subscribe(TOPIC);
   });
 
-  client.on("message", (topic, msg) => {
+  mqttClient.on("message", (_, msg) => {
     try {
       const d = JSON.parse(msg.toString());
+      lastInTemp = d.temperature; lastInHum = d.humidity;
       document.getElementById("temp-in").textContent = d.temperature.toFixed(1);
       document.getElementById("hum-in").textContent  = d.humidity.toFixed(1);
-      const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-      document.getElementById("last-update").textContent = "Mis à jour à " + now;
+      const now = new Date().toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" });
+      document.getElementById("last-update").textContent = "Dernière mesure à " + now;
       addPoint(now, d.temperature, lastOutTemp);
+      updateDiff();
     } catch(e) {}
   });
 
-  client.on("error", e => {
-    document.getElementById("status-bar").textContent = "❌ Erreur MQTT : " + e.message;
-    document.getElementById("dot-mqtt").classList.remove("on");
+  mqttClient.on("error", () => {
+    const b = document.getElementById("badge-mqtt");
+    b.className = "badge badge-red";
+    b.innerHTML = '<span class="dot"></span> Erreur';
   });
 
-  client.on("close", () => {
-    document.getElementById("dot-mqtt").classList.remove("on");
-    document.getElementById("status-bar").textContent = "⚠️ MQTT déconnecté";
+  mqttClient.on("close", () => {
+    const b = document.getElementById("badge-mqtt");
+    b.className = "badge badge-red";
+    b.innerHTML = '<span class="dot"></span> Déconnecté';
   });
+
+  // ── Météo ─────────────────────────────────────────────────
+  const WEATHER_ICONS = {
+    "01":"☀️","02":"⛅","03":"🌥️","04":"☁️",
+    "09":"🌧️","10":"🌦️","11":"⛈️","13":"❄️","50":"🌫️"
+  };
 
   async function fetchWeather() {
     try {
-      const r = await fetch(OWM_URL);
+      const r = await fetch(
+        `https://api.openweathermap.org/data/2.5/weather?lat=${LAT}&lon=${LON}&appid=${OWM_KEY}&units=metric&lang=fr`
+      );
+      if(!r.ok) throw new Error("HTTP " + r.status);
       const d = await r.json();
-      lastOutTemp = d.main.temp;
+      lastOutTemp = d.main.temp; lastOutHum = d.main.humidity;
       document.getElementById("temp-out").textContent     = d.main.temp.toFixed(1);
       document.getElementById("hum-out").textContent      = d.main.humidity;
       document.getElementById("weather-desc").textContent = d.weather[0].description;
       document.getElementById("wind").textContent         = "💨 " + d.wind.speed.toFixed(1) + " m/s";
-      document.getElementById("feels").textContent        = "🌡️ Ressenti " + d.main.feels_like.toFixed(1) + "°C";
-      document.getElementById("weather-update").textContent = "Météo à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("feels").textContent        = "🌡️ " + d.main.feels_like.toFixed(1) + "°C ressenti";
+      document.getElementById("weather-time").textContent =
+        new Date().toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" });
+      const code = d.weather[0].icon.slice(0,2);
+      document.getElementById("weather-icon").textContent = WEATHER_ICONS[code] || "🌡️";
+      const b = document.getElementById("badge-weather");
+      b.className = "badge badge-blue";
+      b.innerHTML = '<span class="dot"></span> Météo OK';
+      updateDiff();
     } catch(e) {
-      document.getElementById("weather-desc").textContent = "Erreur météo";
+      document.getElementById("weather-desc").textContent = "Erreur : " + e.message;
     }
   }
 
