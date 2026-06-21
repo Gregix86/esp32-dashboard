@@ -2,79 +2,166 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ESP32 Dashboard</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.3.4/mqtt.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: sans-serif; background: #f0f4f8; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-    .card { background: white; border-radius: 20px; padding: 40px; width: 360px; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
-    h2 { color: #1a202c; margin-bottom: 28px; font-size: 20px; }
-    .metric { display: flex; justify-content: space-between; align-items: center; padding: 20px; background: #f7fafc; border-radius: 12px; margin-bottom: 16px; }
-    .label { color: #718096; font-size: 13px; margin-bottom: 4px; }
-    .value { font-size: 36px; font-weight: bold; color: #2d3748; }
-    .unit { font-size: 18px; color: #a0aec0; }
-    .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a0aec0; margin-top: 20px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #e53e3e; transition: background 0.3s; }
-    .dot.on { background: #48bb78; }
-    #last { margin-left: auto; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 24px; }
+    h1 { text-align: center; font-size: 22px; font-weight: 500; color: #94a3b8; margin-bottom: 24px; letter-spacing: 0.05em; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 900px; margin: 0 auto 20px; }
+    .card { background: #1e293b; border-radius: 16px; padding: 24px; border: 1px solid #334155; }
+    .card-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .card-title .dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; transition: background 0.3s; }
+    .card-title .dot.on { background: #22c55e; }
+    .metrics { display: flex; gap: 12px; }
+    .metric { flex: 1; background: #0f172a; border-radius: 12px; padding: 16px; text-align: center; }
+    .metric .icon { font-size: 28px; margin-bottom: 8px; }
+    .metric .val { font-size: 32px; font-weight: 600; line-height: 1; margin-bottom: 4px; }
+    .metric .lbl { font-size: 11px; color: #64748b; }
+    .temp-in { color: #f97316; }
+    .temp-out { color: #38bdf8; }
+    .hum { color: #818cf8; }
+    .weather-extra { margin-top: 12px; display: flex; justify-content: center; gap: 16px; font-size: 12px; color: #64748b; }
+    .chart-card { background: #1e293b; border-radius: 16px; padding: 24px; border: 1px solid #334155; max-width: 900px; margin: 0 auto 16px; }
+    .chart-card canvas { max-height: 220px; }
+    .status-bar { text-align: center; font-size: 11px; color: #475569; max-width: 900px; margin: 0 auto; }
+    .weather-desc { text-align: center; margin-top: 10px; font-size: 13px; color: #94a3b8; text-transform: capitalize; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .metrics { flex-direction: column; } }
   </style>
 </head>
 <body>
-<div class="card">
-  <h2>🌡️ ESP32 — DHT22</h2>
 
-  <div class="metric">
-    <div>
-      <div class="label">Température</div>
-      <div class="value" id="temp">--<span class="unit">°C</span></div>
+<h1>🏠 Dashboard Température</h1>
+
+<div class="grid">
+  <div class="card">
+    <div class="card-title"><span class="dot" id="dot-mqtt"></span>Intérieur — ESP32 / DHT22</div>
+    <div class="metrics">
+      <div class="metric"><div class="icon">🌡️</div><div class="val temp-in" id="temp-in">--.-</div><div class="lbl">°C Température</div></div>
+      <div class="metric"><div class="icon">💧</div><div class="val hum" id="hum-in">--.-</div><div class="lbl">% Humidité</div></div>
     </div>
-    <span style="font-size:42px">🌡️</span>
+    <div class="weather-extra"><span id="last-update">Connexion MQTT...</span></div>
   </div>
 
-  <div class="metric">
-    <div>
-      <div class="label">Humidité</div>
-      <div class="value" id="hum">--<span class="unit">%</span></div>
+  <div class="card">
+    <div class="card-title"><span class="dot on"></span>Extérieur — Paris 14ème</div>
+    <div class="metrics">
+      <div class="metric"><div class="icon">🌤️</div><div class="val temp-out" id="temp-out">--.-</div><div class="lbl">°C Température</div></div>
+      <div class="metric"><div class="icon">💧</div><div class="val hum" id="hum-out">--.-</div><div class="lbl">% Humidité</div></div>
     </div>
-    <span style="font-size:42px">💧</span>
-  </div>
-
-  <div class="status">
-    <div class="dot" id="dot"></div>
-    <span id="statusText">Connexion...</span>
-    <span id="last"></span>
+    <div class="weather-desc" id="weather-desc">Chargement météo...</div>
+    <div class="weather-extra">
+      <span id="wind">💨 --</span>
+      <span id="feels">🌡️ Ressenti --</span>
+      <span id="weather-update"></span>
+    </div>
   </div>
 </div>
 
+<div class="chart-card">
+  <div class="card-title" style="margin-bottom:12px">📈 Historique de la session (température)</div>
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="status-bar" id="status-bar">Initialisation...</div>
+
 <script>
-  const client = mqtt.connect("wss://gb5c61a6.ala.eu-central-1.emqxsl.com:8084/mqtt", {
-    username: "esp32",
-    password: "123soleil",
+  const MQTT_URL  = "wss://gb5c61a6.ala.eu-central-1.emqxsl.com:8084/mqtt";
+  const MQTT_USER = "esp32";
+  const MQTT_PASS = "123soleil";
+  const TOPIC     = "esp32/dht22";
+  const OWM_KEY   = "753a303cf844d5e11d319e67132d425b";
+  const OWM_URL   = `https://api.openweathermap.org/data/2.5/weather?lat=48.8330&lon=2.3271&appid=${OWM_KEY}&units=metric&lang=fr`;
+
+  const MAX_POINTS = 72;
+  const labels = [], dataIn = [], dataOut = [];
+
+  const chart = new Chart(document.getElementById("chart").getContext("2d"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "Intérieur (°C)", data: dataIn, borderColor: "#f97316", backgroundColor: "rgba(249,115,22,0.08)", borderWidth: 2, pointRadius: 2, tension: 0.4, fill: true },
+        { label: "Extérieur (°C)", data: dataOut, borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.08)", borderWidth: 2, pointRadius: 2, tension: 0.4, fill: true }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { labels: { color: "#94a3b8", boxWidth: 12, font: { size: 12 } } },
+        tooltip: { backgroundColor: "#1e293b", titleColor: "#e2e8f0", bodyColor: "#94a3b8" }
+      },
+      scales: {
+        x: { ticks: { color: "#475569", maxTicksLimit: 8, font: { size: 10 } }, grid: { color: "#1e293b" } },
+        y: { ticks: { color: "#475569", font: { size: 10 } }, grid: { color: "#334155" } }
+      }
+    }
+  });
+
+  let lastOutTemp = null;
+
+  function addPoint(timeLabel, tempIn, tempOut) {
+    labels.push(timeLabel);
+    dataIn.push(+tempIn.toFixed(1));
+    dataOut.push(tempOut !== null ? +tempOut.toFixed(1) : null);
+    if (labels.length > MAX_POINTS) { labels.shift(); dataIn.shift(); dataOut.shift(); }
+    chart.update();
+  }
+
+  const client = mqtt.connect(MQTT_URL, {
+    username: MQTT_USER, password: MQTT_PASS,
     clientId: "web_" + Math.random().toString(16).slice(2)
   });
 
   client.on("connect", () => {
-    document.getElementById("dot").classList.add("on");
-    document.getElementById("statusText").textContent = "Connecté";
-    client.subscribe("esp32/dht22");
+    document.getElementById("dot-mqtt").classList.add("on");
+    document.getElementById("last-update").textContent = "Connecté — en attente de données...";
+    document.getElementById("status-bar").textContent = "✅ MQTT connecté · " + new Date().toLocaleTimeString("fr-FR");
+    client.subscribe(TOPIC);
   });
 
   client.on("message", (topic, msg) => {
-    const d = JSON.parse(msg.toString());
-    document.getElementById("temp").innerHTML = d.temperature.toFixed(1) + '<span class="unit">°C</span>';
-    document.getElementById("hum").innerHTML  = d.humidity.toFixed(1)    + '<span class="unit">%</span>';
-    document.getElementById("last").textContent = new Date().toLocaleTimeString("fr-FR");
+    try {
+      const d = JSON.parse(msg.toString());
+      document.getElementById("temp-in").textContent = d.temperature.toFixed(1);
+      document.getElementById("hum-in").textContent  = d.humidity.toFixed(1);
+      const now = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("last-update").textContent = "Mis à jour à " + now;
+      addPoint(now, d.temperature, lastOutTemp);
+    } catch(e) {}
   });
 
   client.on("error", e => {
-    document.getElementById("statusText").textContent = "Erreur : " + e.message;
-    document.getElementById("dot").classList.remove("on");
+    document.getElementById("status-bar").textContent = "❌ Erreur MQTT : " + e.message;
+    document.getElementById("dot-mqtt").classList.remove("on");
   });
 
   client.on("close", () => {
-    document.getElementById("dot").classList.remove("on");
-    document.getElementById("statusText").textContent = "Déconnecté";
+    document.getElementById("dot-mqtt").classList.remove("on");
+    document.getElementById("status-bar").textContent = "⚠️ MQTT déconnecté";
   });
+
+  async function fetchWeather() {
+    try {
+      const r = await fetch(OWM_URL);
+      const d = await r.json();
+      lastOutTemp = d.main.temp;
+      document.getElementById("temp-out").textContent     = d.main.temp.toFixed(1);
+      document.getElementById("hum-out").textContent      = d.main.humidity;
+      document.getElementById("weather-desc").textContent = d.weather[0].description;
+      document.getElementById("wind").textContent         = "💨 " + d.wind.speed.toFixed(1) + " m/s";
+      document.getElementById("feels").textContent        = "🌡️ Ressenti " + d.main.feels_like.toFixed(1) + "°C";
+      document.getElementById("weather-update").textContent = "Météo à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    } catch(e) {
+      document.getElementById("weather-desc").textContent = "Erreur météo";
+    }
+  }
+
+  fetchWeather();
+  setInterval(fetchWeather, 10 * 60 * 1000);
 </script>
 </body>
 </html>
